@@ -1,0 +1,72 @@
+ทำแอพกล้องถ่ายรูปให้สมบูรณ์ โดยเพิ่มรายละเอียดต่อไปนี้
+ปรับส่วนติดต่อผู้ใช้ให้สวยงาม
+เพิ่มฟังก์ชั่นเลือกฟิวเตอร์ ขึ้นมาอีก 2 แบบ รวมของเดิมเป็น 3 รูปแบบ เช่น ปรกติ, ขาวดำ, สดใส.
+รายละเอียด
+ติดตั้ง Expo modules ด้วยเวอร์ชันที่ตรงกับ Expo SDK
+ขอ Camera/Media permission เมื่อผู้ใช้เริ่มใช้ฟีเจอร์
+แยก granted, denied, canAskAgain และการเปิด Settings
+ถ่ายหรือเลือกรูปและแสดง preview
+ตรวจชนิด/ขนาดรูปและอธิบายว่า local URI มีอายุอย่างไร
+ติดตั้ง
+npx expo install expo-camera expo-image-picker
+ตรวจเอกสารของ Expo SDK ที่โปรเจกต์ใช้ก่อนคัดลอก API เพราะ native modules เปลี่ยนตามรุ่น
+
+Permission UX
+ผู้ใช้กด “เพิ่มรูป”
+  → อธิบายว่าต้องใช้รูปทำอะไร
+  → ขอ Permission
+     ├─ Granted → เปิด Camera/Picker
+     ├─ Denied + canAskAgain → ให้ลองใหม่เมื่อผู้ใช้กด
+     └─ Denied ถาวร → ปุ่มเปิด Settings + ทางเลือกข้าม
+อย่าขอ Camera และ Location พร้อมกันตอนเปิดแอป ขอเมื่อผู้ใช้เข้าใจบริบทและกำลังเริ่มใช้ฟีเจอร์นั้น พร้อมให้ทางเลือกเมื่อปฏิเสธ
+
+เลือกรูปจากเครื่อง
+import * as ImagePicker from 'expo-image-picker';
+ 
+async function chooseEventImage() {
+  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!permission.granted) {
+    return { status: 'denied' as const, canAskAgain: permission.canAskAgain };
+  }
+ 
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    allowsEditing: true,
+    quality: 0.8,
+  });
+ 
+  if (result.canceled) return { status: 'canceled' as const };
+  return { status: 'selected' as const, asset: result.assets[0] };
+}
+ถ่ายรูปด้วย CameraView
+import { CameraView, useCameraPermissions } from 'expo-camera';
+ 
+const [permission, requestPermission] = useCameraPermissions();
+const cameraRef = useRef<React.ComponentRef<typeof CameraView>>(null);
+ 
+async function takePhoto() {
+  const photo = await cameraRef.current?.takePictureAsync({ quality: 0.8 });
+  if (photo) setDraftImageUri(photo.uri);
+}
+หลังได้ URI ให้ preview ก่อน upload ลดขนาดเมื่อเหมาะสม และให้ backend ตรวจ MIME type/ขนาดซ้ำ อย่าเชื่อเพียง file extension จาก client
+
+Lab 9 — Event photo
+เพิ่ม action sheet “ถ่ายรูป / เลือกจากคลัง / ยกเลิก”
+ขอ permission เฉพาะ action ที่เลือก
+แสดง Preview, Retake/Choose again และ Remove
+รองรับ permission denied และเปิด Settings เมื่อถามซ้ำไม่ได้
+เก็บเฉพาะ draft URI ใน form และจำลอง upload
+สิ่งที่ส่ง
+Permission state diagram
+วิดีโอ Granted, Denied และ Canceled paths
+ข้อกำหนด file validation ฝั่ง client และ server
+Definition of Done
+ แอปไม่ crash เมื่อปฏิเสธ Permission
+ ไม่ขอ Permission ก่อนผู้ใช้เริ่มฟีเจอร์
+ ผู้ใช้ยกเลิก Camera/Picker แล้วข้อมูลฟอร์มเดิมยังอยู่
+ รูปมี Preview และ Remove/Replace action
+ อธิบายได้ว่า URI ชั่วคราวต่างจากไฟล์ที่ upload แล้วอย่างไร
+Exit ticket
+canAskAgain เปลี่ยน UX อย่างไร?
+เพราะเหตุใด backend ต้อง validate รูปซ้ำ?
+ควรเก็บรูปไว้ที่ใดเมื่อผู้ใช้ยังไม่ submit form?
